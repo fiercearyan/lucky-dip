@@ -4,11 +4,8 @@ package com.example.brahma.demo.dto;
 public record IngestResult(Status status, String aadhaarHash, String message) {
 
     public enum Status {
-        /** Entry stored. */
         ACCEPTED,
-        /** Same person already entered this draw. */
         DUPLICATE,
-        /** Rejected — bad input, closed draw, or cooldown. */
         REJECTED
     }
 

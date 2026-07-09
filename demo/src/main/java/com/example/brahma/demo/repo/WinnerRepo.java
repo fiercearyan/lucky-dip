@@ -13,13 +13,11 @@ public interface WinnerRepo extends MongoRepository<Winner, String> {
 
     List<Winner> findByOrderBySelectedAtDesc(Pageable pageable);
 
-    /** The {@code n} most-recent winners — the cooldown / exclusion set. */
     default List<Winner> lastNWinners(int n) {
         return findByOrderBySelectedAtDesc(PageRequest.of(0, n));
     }
 
     List<Winner> findByDrawId(Long drawId);
 
-    /** Pending winners selected before {@code cutoff} — i.e. expired, unpaid. */
     List<Winner> findByStatusAndSelectedAtLessThan(Status status, Instant cutoff);
 }

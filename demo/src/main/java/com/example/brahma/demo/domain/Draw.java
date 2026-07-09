@@ -27,13 +27,11 @@ public class Draw {
         this.retryCount = 0;
     }
 
-    /** Finish the draw (winner paid, or abandoned). */
     public void close() {
         this.state = DrawState.CLOSED;
         this.drawnAt = Instant.now();
     }
 
-    /** Bump the reallocation counter after a forfeited winner. */
     public void incrementRetry() {
         this.retryCount++;
     }
