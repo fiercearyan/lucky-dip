@@ -27,6 +27,11 @@ public class EligibilityService {
     }
 
     /** Hashes of the last N paid winners — nobody in this set may be drawn or enter. */
+    // SCALABILITY (100M users): isEligible() calls this on every ingest, so it
+    // fires a Mongo query per entry for a set that only changes when a draw
+    // produces a new PAID winner. Cache the exclusion set in Redis (one small
+    // key, keyed by the cooldown window) and invalidate it on each new PAID
+    // winner, so the hot ingest path never hits Mongo for this check.
     public Set<String> buildExclusionSet(Long drawId) {
         return winners.recentWinners(Status.PAID, props.getCooldownWindow()).stream()
                 .map(Winner::getAadhaarHash)

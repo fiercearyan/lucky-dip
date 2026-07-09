@@ -13,6 +13,13 @@ import org.springframework.stereotype.Service;
 /**
  * The "Entry processor" from the HLD: hash → validate → dedup → persist.
  * Everything downstream works off the hash only.
+ *
+ * <p>SCALABILITY (100M users): at scale this runs as the consumer behind a
+ * <b>Kafka</b> ingestion queue (see {@code DrawController#ingest}) instead of
+ * inline on the request thread, so bursts are buffered and drained at a steady,
+ * Mongo-friendly rate. The two per-entry reads below (eligibility + dedup) are
+ * the hot path — both should be served from a Redis cache, see
+ * {@link EligibilityService#buildExclusionSet} and {@link MongoDedupStore}.
  */
 @Service
 public class IngestionService {

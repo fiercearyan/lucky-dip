@@ -48,7 +48,17 @@ public class DrawController {
         return ResponseEntity.ok(draw);
     }
 
-    /** Submit an entry.*/
+    /**
+     * Submit an entry.
+     *
+     * <p>SCALABILITY (100M users): this invokes the entry processor synchronously
+     * on the request thread. At scale a <b>Kafka</b> topic should sit in front of
+     * ingest — this handler would publish the raw {@code {aadhaar, drawId}} and
+     * return {@code 202 Accepted}, while a consumer group runs
+     * {@link IngestionService} off the topic. That absorbs enrolment spikes,
+     * decouples request latency from Mongo write throughput, and lets ingest
+     * scale horizontally by adding partitions/consumers.
+     */
     @PostMapping("/entries")
     public ResponseEntity<IngestResult> ingest(@RequestBody EntryRequest req) {
         IngestResult result = ingestion.ingest(req.aadhaar(), req.drawId());
