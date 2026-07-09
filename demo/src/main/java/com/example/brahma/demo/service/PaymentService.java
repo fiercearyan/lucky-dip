@@ -7,7 +7,6 @@ import java.util.Optional;
 import com.example.brahma.demo.config.DrawProperties;
 import com.example.brahma.demo.domain.Status;
 import com.example.brahma.demo.domain.Winner;
-import com.example.brahma.demo.repo.DrawRepository;
 import com.example.brahma.demo.repo.WinnerRepo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,14 +23,11 @@ public class PaymentService {
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     private final WinnerRepo winners;
-    private final DrawRepository draws;
     private final DrawProperties props;
     private final DrawService drawService;
 
-    public PaymentService(WinnerRepo winners, DrawRepository draws,
-                          DrawProperties props, DrawService drawService) {
+    public PaymentService(WinnerRepo winners, DrawProperties props, DrawService drawService) {
         this.winners = winners;
-        this.draws = draws;
         this.props = props;
         this.drawService = drawService;
     }
@@ -48,20 +44,17 @@ public class PaymentService {
         }
         winner.markPaid();
         winners.save(winner);
-        draws.findById(winner.getDrawId()).ifPresent(draw -> {
-            draw.close();
-            draws.save(draw);
-        });
+        drawService.maybeCloseDraw(winner.getDrawId());
         log.info("Payment verified for winner {} (draw {})", winner.getId(), winner.getDrawId());
         return true;
     }
 
-    /** Forfeit a winner who didn't pay in time and re-allocate their draw. */
+    /** Forfeit a winner who didn't pay in time and promote the next standby. */
     public void onExpiry(Winner winner) {
         winner.markForfeited();
         winners.save(winner);
-        log.info("Winner {} forfeited (draw {}); reallocating", winner.getId(), winner.getDrawId());
-        draws.findById(winner.getDrawId()).ifPresent(drawService::reallocate);
+        log.info("Winner {} forfeited (draw {}); promoting from buffer", winner.getId(), winner.getDrawId());
+        drawService.promoteFromBuffer(winner.getDrawId());
     }
 
     /** Background sweep: forfeit every PENDING winner past their payment window. */

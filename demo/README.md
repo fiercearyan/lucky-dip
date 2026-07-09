@@ -12,7 +12,7 @@ with nothing but MongoDB:
 | API gateway          | `web/*Controller` (validation; auth/rate-limit out of scope)|
 | Ingestion queue      | direct call (no Kafka needed at this scale)                 |
 | Entry processor      | `IngestionService` — hash → validate → dedup → persist      |
-| Draw engine          | `DrawService` — exclude → select → re-allocate              |
+| Draw engine          | `DrawService` + `WinnerSelector` — exclude → sample winners+buffer → promote |
 | Scheduler            | `@Scheduled` sweep in `PaymentService`                      |
 | Notify + payment     | `NotificationService` + `PaymentService`                    |
 | Shared database      | MongoDB (`draws`, `entries`, `winners`)                     |
@@ -24,12 +24,16 @@ with nothing but MongoDB:
    (12 digits, draw open), checked against the cooldown, then deduped. A unique
    Mongo index on `(aadhaarHash, drawId)` makes "one entry per person per draw"
    race-proof.
-2. **Draw** — `DrawService` filters out the last *N* winners (cooldown), picks a
-   random eligible entry, saves a `PENDING` winner, and sends a payment link.
+2. **Draw** — `DrawService` filters out recent (paid) winners, then streams the
+   eligible entries through a `WinnerSelector` (**reservoir sampling** —
+   single-pass, constant memory) and draws `winner-count` winners plus a
+   `buffer-size` standby buffer in one pass. Winners are saved `PENDING` and
+   invited; standbys are saved `STANDBY` and wait, ranked by draw order.
 3. **Pay** — the link carries a signed, time-limited HMAC token. Verifying it
-   marks the winner `PAID` and closes the draw.
-4. **Expiry / re-allocation** — a scheduled sweep forfeits winners who didn't pay
-   in time and re-runs the draw for someone else, up to `max-retries`.
+   marks the winner `PAID`; the draw closes once every slot is resolved.
+4. **Expiry / promotion** — a scheduled sweep forfeits winners who didn't pay in
+   time and promotes the next standby from the buffer (lowest rank first),
+   inviting them in the forfeiter's place.
 
 ## Prerequisites
 
@@ -68,7 +72,7 @@ curl -X POST localhost:8080/api/draws/1
 curl -X POST localhost:8080/api/entries -H 'Content-Type: application/json' \
   -d '{"aadhaar":"111111111111","drawId":1}'
 
-# run the draw -> returns a PENDING winner and logs a payment link
+# run the draw -> returns the PENDING winners and logs a payment link for each
 curl -X POST localhost:8080/api/draws/1/run
 
 # confirm payment (grab the link from the app log)
@@ -84,8 +88,8 @@ curl localhost:8080/api/draws/1/winners
 |--------|-------------------------------|----------------------------------------------|
 | POST   | `/api/draws/{drawId}`         | Open a draw (idempotent)                     |
 | POST   | `/api/entries`                | Submit an entry `{aadhaar, drawId}`          |
-| POST   | `/api/draws/{drawId}/run`     | Run the draw, pick a winner                  |
-| GET    | `/api/draws/{drawId}/winners` | Winners of a draw (incl. forfeited)          |
+| POST   | `/api/draws/{drawId}/run`     | Run the draw: pick winners + standby buffer  |
+| GET    | `/api/draws/{drawId}/winners` | All candidates: winners + standby buffer     |
 | GET    | `/api/payments/verify?token=` | Confirm payment via signed token             |
 | POST   | `/api/admin/sweep`            | Manually trigger the expiry sweep            |
 | GET    | `/actuator/health`            | Health incl. Mongo                           |
@@ -94,8 +98,9 @@ curl localhost:8080/api/draws/1/winners
 
 | Key               | Meaning                                             | Default |
 |-------------------|-----------------------------------------------------|---------|
-| `cooldown-window` | # of recent winners excluded from new draws         | `5`     |
-| `max-retries`     | re-allocation attempts before a draw is abandoned   | `3`     |
+| `cooldown-window` | # of recent paid winners excluded from new draws    | `5`     |
+| `winner-count`    | winners each draw invites (the prize slots)         | `10`    |
+| `buffer-size`     | standbys pre-selected behind the winners            | `30`    |
 | `payment-window`  | time a winner has to pay before forfeiting          | `24h`   |
 | `sweep-interval`  | how often the expiry sweep runs                     | `30s`   |
 | `token-secret`    | HMAC secret for payment tokens (**override in prod**)| `dev-…` |

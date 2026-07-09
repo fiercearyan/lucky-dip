@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
@@ -13,7 +14,12 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * race between two requests cannot create a duplicate.
  */
 @Document("entries")
-@CompoundIndex(name = "uniq_entry_per_draw", def = "{'aadhaarHash': 1, 'drawId': 1}", unique = true)
+@CompoundIndexes({
+        // Enforces "one entry per person per draw" at the database level.
+        @CompoundIndex(name = "uniq_entry_per_draw", def = "{'aadhaarHash': 1, 'drawId': 1}", unique = true),
+        // Serves the draw's streaming scan of a whole draw's entries by drawId.
+        @CompoundIndex(name = "entry_by_draw", def = "{'drawId': 1, 'aadhaarHash': 1}")
+})
 public class Entry {
 
     @Id

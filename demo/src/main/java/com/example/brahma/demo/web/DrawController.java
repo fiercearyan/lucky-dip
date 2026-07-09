@@ -41,14 +41,14 @@ public class DrawController {
         this.winners = winners;
     }
 
-    /** Open a draw (idempotent — returns the existing draw if already open). */
+    /** Open a draw */
     @PostMapping("/draws/{drawId}")
     public ResponseEntity<Draw> openDraw(@PathVariable Long drawId) {
         Draw draw = draws.findById(drawId).orElseGet(() -> draws.save(new Draw(drawId)));
         return ResponseEntity.ok(draw);
     }
 
-    /** Submit an entry. Maps the ingestion outcome onto a fitting HTTP status. */
+    /** Submit an entry.*/
     @PostMapping("/entries")
     public ResponseEntity<IngestResult> ingest(@RequestBody EntryRequest req) {
         IngestResult result = ingestion.ingest(req.aadhaar(), req.drawId());
@@ -60,19 +60,19 @@ public class DrawController {
         return ResponseEntity.status(code).body(result);
     }
 
-    /** Run the draw and pick a winner. */
+    /** Run the draw: pick the winners plus a standby buffer, invite the winners. */
     @PostMapping("/draws/{drawId}/run")
-    public ResponseEntity<Winner> run(@PathVariable Long drawId) {
+    public ResponseEntity<List<Winner>> run(@PathVariable Long drawId) {
         return ResponseEntity.ok(drawService.runDraw(drawId));
     }
 
-    /** All winners produced by a draw (includes forfeited + reallocated ones). */
+    /** All candidates produced by a draw — winners and the standby buffer. */
     @GetMapping("/draws/{drawId}/winners")
     public List<Winner> winners(@PathVariable Long drawId) {
         return winners.findByDrawId(drawId);
     }
 
-    /** Manually trigger the expiry sweep (otherwise it runs on a schedule). */
+    /** Manually trigger the expiry sweep (otherwise runs on a schedule). */
     @PostMapping("/admin/sweep")
     public Map<String, Integer> sweep() {
         return Map.of("swept", payments.sweepExpired());

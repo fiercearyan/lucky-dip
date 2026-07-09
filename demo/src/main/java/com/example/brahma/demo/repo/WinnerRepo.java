@@ -11,13 +11,20 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 public interface WinnerRepo extends MongoRepository<Winner, String> {
 
-    List<Winner> findByOrderBySelectedAtDesc(Pageable pageable);
+    List<Winner> findByStatusOrderBySelectedAtDesc(Status status, Pageable pageable);
 
-    default List<Winner> lastNWinners(int n) {
-        return findByOrderBySelectedAtDesc(PageRequest.of(0, n));
+    /** The {@code n} most-recent winners in a given status (used for the anti-repeat cooldown). */
+    default List<Winner> recentWinners(Status status, int n) {
+        return findByStatusOrderBySelectedAtDesc(status, PageRequest.of(0, n));
     }
 
     List<Winner> findByDrawId(Long drawId);
 
     List<Winner> findByStatusAndSelectedAtLessThan(Status status, Instant cutoff);
+
+    /** Standbys (or any status) of a draw in promotion order — lowest rank first. */
+    List<Winner> findByDrawIdAndStatusOrderByRankAsc(Long drawId, Status status);
+
+    /** How many winners of a draw are currently in a given status. */
+    long countByDrawIdAndStatus(Long drawId, Status status);
 }

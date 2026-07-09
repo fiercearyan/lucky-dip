@@ -16,7 +16,6 @@ public class Draw {
     private Long drawId;
     private DrawState state;
     private Instant drawnAt;
-    private int retryCount;
 
     public Draw() {
     }
@@ -24,16 +23,11 @@ public class Draw {
     public Draw(Long drawId) {
         this.drawId = drawId;
         this.state = DrawState.OPEN;
-        this.retryCount = 0;
     }
 
     public void close() {
         this.state = DrawState.CLOSED;
         this.drawnAt = Instant.now();
-    }
-
-    public void incrementRetry() {
-        this.retryCount++;
     }
 
     public Long getDrawId() {
@@ -58,13 +52,5 @@ public class Draw {
 
     public void setDrawnAt(Instant drawnAt) {
         this.drawnAt = drawnAt;
-    }
-
-    public int getRetryCount() {
-        return retryCount;
-    }
-
-    public void setRetryCount(int retryCount) {
-        this.retryCount = retryCount;
     }
 }

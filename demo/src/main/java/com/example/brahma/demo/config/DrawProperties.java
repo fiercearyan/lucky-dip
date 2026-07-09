@@ -15,8 +15,11 @@ public class DrawProperties {
     /** How many most-recent winners are excluded from new draws (anti-repeat cooldown). */
     private int cooldownWindow = 5;
 
-    /** Max reallocation attempts before a draw is abandoned. */
-    private int maxRetries = 3;
+    /** How many winners each draw invites (the prize slots). */
+    private int winnerCount = 10;
+
+    /** How many extra standbys to pre-select behind the winners, to cover forfeits. */
+    private int bufferSize = 30;
 
     /** How long a selected winner has to pay before the slot is reallocated. */
     private Duration paymentWindow = Duration.ofHours(24);
@@ -35,12 +38,20 @@ public class DrawProperties {
         this.cooldownWindow = cooldownWindow;
     }
 
-    public int getMaxRetries() {
-        return maxRetries;
+    public int getWinnerCount() {
+        return winnerCount;
     }
 
-    public void setMaxRetries(int maxRetries) {
-        this.maxRetries = maxRetries;
+    public void setWinnerCount(int winnerCount) {
+        this.winnerCount = winnerCount;
+    }
+
+    public int getBufferSize() {
+        return bufferSize;
+    }
+
+    public void setBufferSize(int bufferSize) {
+        this.bufferSize = bufferSize;
     }
 
     public Duration getPaymentWindow() {
