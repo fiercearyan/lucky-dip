@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# IDEs / editors
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Java / Maven build output
+target/
+build/
+*.class
+*.log
+
+# Maven wrapper jar (downloaded on demand)
+.mvn/wrapper/maven-wrapper.jar
